@@ -1,0 +1,23 @@
+# Cloud Worker - Requirements
+# Servidor de classificação com EfficientNet
+
+# FastAPI e servidor
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.3
+
+# PyTorch CPU-only (mais leve para nuvem gratuita)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.1.2
+torchvision==0.16.2
+
+# Processamento de imagens
+Pillow==10.2.0
+
+# Download do modelo do Google Drive
+gdown==4.7.1
+
+# Utilities
+numpy==1.26.3
+python-dotenv==1.0.0
+

@@ -1,0 +1,14 @@
+# Cloud Master - Requirements
+# Servidor de distribuição round-robin
+
+# FastAPI e servidor
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.3
+
+# HTTP cliente assíncrono
+aiohttp==3.9.1
+
+# Utilities
+python-dotenv==1.0.0
+
