@@ -16,6 +16,7 @@ Pillow==10.2.0
 
 # Download do modelo do Google Drive
 gdown==4.7.1
+requests==2.31.0
 
 # Utilities
 numpy==1.26.3

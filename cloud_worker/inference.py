@@ -123,8 +123,8 @@ class EfficientNetClassifier:
         Returns:
             Caminho para o arquivo baixado
         """
-        # URL do Google Drive (formato direto para download)
-        drive_url = "https://drive.google.com/uc?id=1GKMKB660CS66vDeMPrReBNa4WXjY9oC-"
+        # ID do arquivo no Google Drive
+        file_id = "1GKMKB660CS66vDeMPrReBNa4WXjY9oC-"
         
         # Caminho de destino
         model_dir = "/tmp/models"
@@ -133,22 +133,88 @@ class EfficientNetClassifier:
         
         # Verificar se já foi baixado
         if os.path.exists(model_path):
-            logger.info(f"Modelo já existe em cache: {model_path}")
-            return model_path
+            file_size = os.path.getsize(model_path)
+            logger.info(f"Modelo já existe em cache: {model_path} ({file_size} bytes)")
+            # Verificar se o arquivo tem tamanho razoável (> 10MB)
+            if file_size > 10_000_000:
+                return model_path
+            else:
+                logger.warning("Arquivo em cache parece corrompido, baixando novamente...")
+                os.remove(model_path)
         
         logger.info("Baixando modelo do Google Drive...")
-        logger.info(f"URL: {drive_url}")
+        logger.info(f"File ID: {file_id}")
         
         try:
-            gdown.download(drive_url, model_path, quiet=False)
-            logger.info(f"✓ Modelo baixado com sucesso: {model_path}")
-            return model_path
-        except Exception as e:
-            logger.error(f"✗ Erro ao baixar modelo: {e}")
-            raise Exception(
-                f"Falha ao baixar modelo do Google Drive. "
-                f"Verifique a URL e as permissões do arquivo. Erro: {e}"
-            )
+            # Método 1: Tentar com gdown usando file ID diretamente
+            logger.info("Tentando método 1: gdown com file ID...")
+            gdown.download(id=file_id, output=model_path, quiet=False)
+            
+            # Verificar se o download foi bem-sucedido
+            if os.path.exists(model_path) and os.path.getsize(model_path) > 10_000_000:
+                logger.info(f"✓ Modelo baixado com sucesso: {model_path}")
+                logger.info(f"✓ Tamanho: {os.path.getsize(model_path)} bytes")
+                return model_path
+            else:
+                raise Exception("Arquivo baixado está vazio ou corrompido")
+                
+        except Exception as e1:
+            logger.error(f"Método 1 falhou: {e1}")
+            
+            # Método 2: Tentar com URL completa
+            try:
+                logger.info("Tentando método 2: gdown com URL completa...")
+                drive_url = f"https://drive.google.com/uc?id={file_id}"
+                gdown.download(drive_url, model_path, quiet=False, fuzzy=True)
+                
+                if os.path.exists(model_path) and os.path.getsize(model_path) > 10_000_000:
+                    logger.info(f"✓ Modelo baixado com sucesso: {model_path}")
+                    return model_path
+                else:
+                    raise Exception("Arquivo baixado está vazio ou corrompido")
+                    
+            except Exception as e2:
+                logger.error(f"Método 2 falhou: {e2}")
+                
+                # Método 3: Tentar com requests direto
+                try:
+                    logger.info("Tentando método 3: download direto com requests...")
+                    import requests
+                    
+                    download_url = f"https://drive.google.com/uc?export=download&id={file_id}"
+                    
+                    session = requests.Session()
+                    response = session.get(download_url, stream=True)
+                    
+                    # Google Drive pode pedir confirmação para arquivos grandes
+                    for key, value in response.cookies.items():
+                        if key.startswith('download_warning'):
+                            download_url = f"https://drive.google.com/uc?export=download&confirm={value}&id={file_id}"
+                            response = session.get(download_url, stream=True)
+                            break
+                    
+                    # Baixar arquivo
+                    with open(model_path, 'wb') as f:
+                        for chunk in response.iter_content(chunk_size=32768):
+                            if chunk:
+                                f.write(chunk)
+                    
+                    if os.path.exists(model_path) and os.path.getsize(model_path) > 10_000_000:
+                        logger.info(f"✓ Modelo baixado com sucesso: {model_path}")
+                        return model_path
+                    else:
+                        raise Exception("Arquivo baixado está vazio ou corrompido")
+                        
+                except Exception as e3:
+                    logger.error(f"Método 3 falhou: {e3}")
+                    raise Exception(
+                        f"Falha ao baixar modelo do Google Drive após 3 tentativas. "
+                        f"Verifique:\n"
+                        f"1. Se o arquivo tem permissões públicas (Qualquer pessoa com o link)\n"
+                        f"2. Se o link está correto: https://drive.google.com/file/d/{file_id}\n"
+                        f"3. Se o arquivo não foi deletado do Drive\n"
+                        f"Erros: {e1}, {e2}, {e3}"
+                    )
     
     def preprocess(self, image: Image.Image) -> torch.Tensor:
         """
